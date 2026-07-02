@@ -1,4 +1,4 @@
-﻿;(function(){
+﻿
 /*
  *  ColorPicker v2.0 for Adobe scripting.
  *  2016-5-11 -> 2016-7-24
@@ -962,4 +962,3 @@ colorPicker.prototype.initSetting = function(){
 }
     $.global.colorPicker = colorPicker;
     return colorPicker;
-})();

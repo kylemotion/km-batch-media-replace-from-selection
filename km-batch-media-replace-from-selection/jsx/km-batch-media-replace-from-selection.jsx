@@ -1,7 +1,7 @@
 /**
  * @description An After Effects script that will allow you to batch replace media into precomps with media replacement essential properties enabled
  * @name km-batch-media-replace-from-selection
- * @version 1.0.0
+ * @version 1.1.0
  * 
  * @license This script is provided "as is," without warranty of any kind, expressed or implied. In
  * no event shall the author be held liable for any damages arising in any way from the use of this
@@ -10,11 +10,31 @@
  */
 
 (function() {
+    //@include "./library/km_helperFunctions.jsx";
+    //@include "./library/km_scriptUI_functions.jsx";
+    //@include "./library/km_utilityFunctions.jsx";
+    //@include "./library/km_textAnimators.jsx";
+    //@include "./library/km_systemFunctions.jsx";
+
     try {
         app.beginUndoGroup("batch replace media replacement from selected layers and AV items");
+
+        var km = kmFunction;
+        var kmScript = kmScriptUI;
+        var kmUtils = kmUtilityFunctions;
+        var kmTextAnims = KMTextAnimatorsLib;
+        var kmSystems = kmSystemsLib;
+
+        var proj = km.getProj();
+        var activeComp = km.getActiveComp(proj);
+        if(!activeComp) return
+        var selLayers = km.getSelectedLayers(activeComp);
+        if(!selLayers) return
  
-        var mediaReplaceProps = getMediaReplacementProps();
+        var mediaReplaceProps = getMediaReplacementProps(selLayers);
+        if(!mediaReplaceProps) return
         var avItems = getAVItems();
+        if(!avItems) return
 
         batchReplaceMedia(mediaReplaceProps, avItems)
 
@@ -34,31 +54,12 @@
         return proj;
     }
 
-    function getActiveComp() {
-         var proj = getProj();
-        if (!proj) return;
-        var comp = proj.activeItem;
-        if (!(comp && comp instanceof CompItem)) {
-            alert("Whoops!\rYou don't have a composition open. Open a composition or create a new one and try again.");
-            return null;
-        }
-        return comp;
-    }
-
-    function getSelectedPrecompLayers() {
-        var comp = getActiveComp();
-        if (!comp) return;
-        var selectedLayers = comp.selectedLayers;
-        if (selectedLayers.length === 0) {
-            alert("Whoops!\rYou don't have any layers selected. Select layers and try again.");
-            return null;
-        }
-
+   /*  function getSelectedPrecompLayers(selLayers) {
         var precompLayers = [];
 
         var found = false;
-        for (var i = 0; i < selectedLayers.length; i++) {
-            var layer = selectedLayers[i];
+        for (var i = 0; i < selLayers.length; i++) {
+            var layer = selLayers[i];
             if (layer.source instanceof CompItem) {
                 found = true;
                 precompLayers.push(layer);
@@ -71,24 +72,30 @@
         }
 
         return precompLayers;
-    }
+    } */
 
     function handleError(error) {
         alert("An error occurred on line: " + error.line + "\nError message: " + error.message);
     }
 
-    function getMediaReplacementProps(){
-      var selectedLayers = getSelectedPrecompLayers();
-      if (!selectedLayers) return;
+    function getMediaReplacementProps(selLayers){
       var props = [];
-      var found = false;
-      for(var i = 0; i< selectedLayers.length; i++){
-        var layer = selectedLayers[i];
-        var layerOverrides = layer.property("ADBE Layer Overrides");
-        if(layerOverrides.numProperties > 0){
-          checkProperties(layerOverrides, props);
-          continue
+      var foundPrecomps = false;
+      for(var i = 0; i< selLayers.length; i++){
+        var layer = selLayers[i];
+        if(layer.source instanceof CompItem){
+          foundPrecomps = true;
+          var layerOverrides = layer.property("ADBE Layer Overrides");
+          if(layerOverrides.numProperties > 0){
+            checkProperties(layerOverrides, props);
+            // continue
+          }
         }
+      }
+
+      if(!foundPrecomps){
+        alert('Whoops!\rNone of your selected layers are precomps. Select atleast 1 precomp and try again.');
+        return;
       }
 
       if(props.length === 0){
@@ -148,10 +155,26 @@
     function batchReplaceMedia(props, newItems){
       if(!props || !newItems) return;
 
-      for(var i = 0; i<props.length; i++){
+      var replaceCount = Math.min(props.length, newItems.length);
+
+      for(var i = 0; i<replaceCount; i++){
         var prop = props[i];
         prop.setAlternateSource(newItems[i]);
       }
+
+      var msg = 'Finished replacing ' + replaceCount + ' item';
+      if(replaceCount !== 1) msg += 's'
+
+      if(props.length > newItems.length){
+        msg +=
+          '\r\r' + (props.length-newItems.length) + ' media replacement properties were left unchanged because there weren\'t enough selected footage items.'
+      } else if(newItems.length > props.length){
+        msg += 
+          '\r\r' + (newItems.length - props.length) + ' selected footage items were not used because there weren\'t enough precomps with media replacement properties.'
+
+      }
+
+      alert(msg)
 
       return
     }
